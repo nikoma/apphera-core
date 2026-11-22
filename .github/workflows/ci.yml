@@ -24,7 +24,7 @@ jobs:
       TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/apphera_test
       REDIS_URL: redis://localhost:6379/0
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: ruby/setup-ruby@v1
         with:
           bundler-cache: true
