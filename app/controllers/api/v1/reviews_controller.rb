@@ -1,6 +1,6 @@
 module Api
   module V1
-    class ReviewsController < ApplicationController
+    class ReviewsController < BaseController
       # Get all Items for the current user
       #def index
       #  results = []
@@ -23,8 +23,8 @@ module Api
           render :status => 422, :json => { :message => "Could not find a slug for Organization"}
           return
         end
-        ZomatoWorker.perform_async(slug.slug, org.id, 27)
-        render :status => 200, :json => { :message => "Crawler working"}
+        # Zomato closed its public API in 2020 and no Zomato crawler ships with Apphera.
+        render :status => 501, :json => { :message => "Zomato review crawling is not available: Zomato no longer offers a public API." }
 
       end
 

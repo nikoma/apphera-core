@@ -1,5 +1,5 @@
 class CampaignAnalyticsWorker
-  include Sidekiq::Worker
+  include Sidekiq::Job
   def perform(account_id, date_range_id)
     # account_id = 1; date_range_id = 2
     @account = Account.find account_id
@@ -35,7 +35,7 @@ class CampaignAnalyticsWorker
       total_posts_by_source["facebook"] = total_posts_by_source["facebook"] + keyword.facebook_items.where("created_at >=? and created_at <=?", from,to).count || 0
       total_posts_by_source["youtube"] = total_posts_by_source["youtube"] + keyword.youtube_videos.where("created_at >=? and created_at <=?", from,to).count || 0
       total_posts_by_source["instagram"] = total_posts_by_source["instagram"] + keyword.instagram_items.where("created_at >=? and created_at <=?", from,to).count || 0
-      total_posts_by_source["twitter"] = total_posts_by_source["twitter"] + Tweet.where("created_at >=? and created_at <=?", from,to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', '#{kw}')").count || 0
+      total_posts_by_source["twitter"] = total_posts_by_source["twitter"] + Tweet.where("created_at >=? and created_at <=?", from,to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', ?)", kw).count || 0
 
       # todo: posts_per_day_by_source need to be summed up as well for the campaign
       posts_per_day_by_source["facebook"] = keyword.facebook_items.where("created_at >=? and created_at <=?", from, to).select('EXTRACT(DAY from created_at)').group('EXTRACT(DAY FROM created_at)').order('EXTRACT(DAY from created_at)').count
@@ -44,7 +44,7 @@ class CampaignAnalyticsWorker
       @you_average_per_day = posts_per_day_by_source["youtube"].values.inject{ |sum, el| sum + el }.to_f / posts_per_day_by_source["youtube"].size || 0
       posts_per_day_by_source["instagram"] = keyword.instagram_items.where("created_at >=? and created_at <=?", from, to).select('EXTRACT(DAY from created_at)').group('EXTRACT(DAY FROM created_at)').order('EXTRACT(DAY from created_at)').count
       @insta_average_per_day = posts_per_day_by_source["instagram"].values.inject{ |sum, el| sum + el }.to_f / posts_per_day_by_source["instagram"].size || 0
-      posts_per_day_by_source["twitter"] = Tweet.where("created_at >=? and created_at <=?", from,to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', '#{kw}')").select('EXTRACT(DAY from created_at)').group('EXTRACT(DAY FROM created_at)').order('EXTRACT(DAY from created_at)').count
+      posts_per_day_by_source["twitter"] = Tweet.where("created_at >=? and created_at <=?", from,to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', ?)", kw).select('EXTRACT(DAY from created_at)').group('EXTRACT(DAY FROM created_at)').order('EXTRACT(DAY from created_at)').count
       @twitter_average_per_day = posts_per_day_by_source["twitter"].values.inject{ |sum, el| sum + el }.to_f / posts_per_day_by_source["twitter"].size || 0
       max_tweets_quantity = posts_per_day_by_source["twitter"].values.max
       @tweets_period_high = posts_per_day_by_source["twitter"].select { |k, v| v == max_tweets_quantity }

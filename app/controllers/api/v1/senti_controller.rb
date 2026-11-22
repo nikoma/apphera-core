@@ -1,55 +1,27 @@
 module Api
   module V1
-    class SentiController < ApplicationController
-     # just forward to EE version API
-      def classify
-        lc = Linnaeus::Classifier.new
-        input = params[:body]
-        res = lc.classify input
-        render :json => { :message => res }
-      end
+    # Sentiment classifier: classify/train/untrain arbitrary text, or bulk-train
+    # from stored Yelp reviews by star rating.
+    class SentiController < BaseController
+      include TextClassification
 
-      def untrain
-        lc = Linnaeus::Trainer.new
-        input = params[:body]
-        category = params[:category]
-        lc.untrain category, input
-        render :json => { :message => "Tokens removed"}
-      end
+      YELP = 5
+      SAMPLE = 400
 
-      def train
-        lc = Linnaeus::Trainer.new
-        input = params[:body]
-        category = params[:category]
-        lc.train category, input
-        render :json => { :message => "Training data analyzed"}
-      end
+      def positive = train_from_reviews("positive", Review.where(rating: 5))
+      def neutral = train_from_reviews("neutral", Review.where(rating: 3))
+      def negative = train_from_reviews("negative", Review.where("rating < 3"))
 
-      # def positive
-      #   @reviews = Review.where(content_provider: 5).where(rating: 5).take(400)
-      #   lt = Linnaeus::Trainer.new
-      #   @reviews.each do |r|
-      #     lt.train 'positive', r.body
-      #   end
-      #   render :json => { :message => "training positive completed"}
-      # end
-      # def neutral
-      #   @reviews = Review.where(content_provider: 5).where(rating: 3).take(400)
-      #   lt = Linnaeus::Trainer.new
-      #   @reviews.each do |r|
-      #     lt.train 'neutral', r.body
-      #   end
-      #   render :json => { :message => "neutral positive completed"}
-      # end
-      # def negative
-      #   @reviews = Review.where(content_provider: 5).where("rating < 3").take(400)
-      #   lt = Linnaeus::Trainer.new
-      #   @reviews.each do |r|
-      #     lt.train 'negative', r.body
-      #   end
-      #   render :json => { :message => "training negative completed"}
-      # end
+      private
+
+      def classifier = TextClassifier.sentiment
+
+      def train_from_reviews(category, scope)
+        scope.where(content_provider_id: YELP).where.not(body: [nil, ""]).limit(SAMPLE).pluck(:body).each do |body|
+          classifier.train(category, body)
+        end
+        render json: { message: "training #{category} completed" }
       end
     end
   end
-
+end

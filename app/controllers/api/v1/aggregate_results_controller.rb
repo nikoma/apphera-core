@@ -1,6 +1,6 @@
 module Api
   module V1
-    class AggregateResultsController < ApplicationController
+    class AggregateResultsController < BaseController
 
       ## GET /aggregate_results
       #def index

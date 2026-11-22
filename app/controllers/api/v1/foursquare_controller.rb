@@ -1,14 +1,11 @@
 module Api
   module V1
-    class FoursquareController < ApplicationController
-
+    class FoursquareController < BaseController
+      # GET /foursquare/:acc/:org
       def index
-        foursquare_venues = current_user.accounts.where(id: params[:acc]).first.organizations.where(id: params[:org]).first.foursquare_venues
-
-        render :json => foursquare_venues
+        organization = current_user.accounts.find(params[:acc]).organizations.find(params[:org])
+        render json: organization.foursquare_venues
       end
-
-
     end
   end
 end

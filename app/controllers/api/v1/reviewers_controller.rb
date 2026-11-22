@@ -1,6 +1,6 @@
 module Api
   module V1
-    class ReviewersController < ApplicationController
+    class ReviewersController < BaseController
 
       def show
         @reviewer = Reviewer.find params[:id]

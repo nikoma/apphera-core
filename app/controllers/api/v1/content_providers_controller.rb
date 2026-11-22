@@ -1,6 +1,6 @@
 module Api
   module V1
-    class ContentProvidersController < ApplicationController
+    class ContentProvidersController < BaseController
       def index
         @content_providers = ContentProvider.all
       end

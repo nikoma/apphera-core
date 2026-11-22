@@ -1,6 +1,6 @@
 module Api
   module V1
-    class LinksController < ApplicationController
+    class LinksController < BaseController
 
       def index
         @links = current_user.accounts.where(id: params[:acc]).first.organizations.where(id: params[:org]).first.organization_links

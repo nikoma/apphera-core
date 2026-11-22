@@ -1,5 +1,3 @@
-#!ruby19
-# encoding: utf-8
 require "uri"
 require "net/http"
 require "open-uri"
@@ -9,14 +7,15 @@ require "feedjira"
 
 class BlogFinder
   include HTTParty
-  include Sidekiq::Worker
+  include Sidekiq::Job
 
   def perform(org_id)
     org = Organization.find org_id
     url = org.url + "/feed"
     xml = HTTParty.get(url).body
     if xml
-      feed = Feedjira::Feed.parse xml
+      feed = Feedjira.parse(xml) rescue nil # site has no RSS/Atom feed
+      return if feed.nil? || feed.entries.empty?
       post_url = feed.entries.first.url
       post_title = feed.entries.first.title
       post_published = feed.entries.first.published

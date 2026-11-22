@@ -1,10 +1,8 @@
-# encoding: utf-8
-
 module Api
   module V1
-    class SentimentsController < ApplicationController
+    class SentimentsController < BaseController
       def languages
-        @lang = Sentiment.uniq.pluck(:language)
+        @lang = Sentiment.distinct.pluck(:language)
         render :json => @lang
       end
 

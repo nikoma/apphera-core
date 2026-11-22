@@ -1,21 +1,15 @@
+# Finds Facebook Pages matching a keyword and stores them as FacebookItems.
+#
+# Facebook removed public post search in 2018; Page search is what remains.
+# It requires the "Page Public Metadata Access" feature on the app.
 class FacebookSearchWorker
-  include Sidekiq::Worker
+  include Sidekiq::Job
+
+  FIELDS = "id,name,link,location,verification_status,fan_count,category_list".freeze
 
   def perform(id)
-    kw = Keyword.find(id)
-    token = ENV["FB_KEY"]
-
-    res = FbGraph::Searchable.search(kw.name, :access_token => token) # => Array of Hash
-
-    res.each do |r|
-      FacebookItem.create!(keyword_id: id, body: r.to_json)
-    end
-    # begin
-    #   @graph = Koala::Facebook::API.new(token)
-    #   profile = @graph.get_object("me")
-    #   @graph.put_connections("me", "feed", :message => body)
-    # rescue Exception => e
-    #   puts e.message
-    # end
+    keyword = Keyword.find(id)
+    results = FacebookGraph.api(FacebookGraph.app_token).get_object("pages/search", q: keyword.name, fields: FIELDS)
+    results.each { |page| FacebookItem.create!(keyword_id: keyword.id, body: page) }
   end
 end

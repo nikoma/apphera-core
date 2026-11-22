@@ -1,30 +1,32 @@
+# Searches Foursquare around an organization and stores the places as
+# FoursquareVenues. As in the original integration, places whose name differs
+# from the organization's (the surrounding venues) are linked to it, and the
+# organization's own listing is stored unlinked. Tip counts are recorded when the plan returns
+# stats; Foursquare no longer exposes checkin/user counts.
 class FoursquareWorker
-  include Sidekiq::Worker
+  include Sidekiq::Job
 
   def perform(org_id)
-    puts "running foursquare worker"
-    #@org_id = 10027
-    @org = Organization.find(@org_id)
-    @client = Foursquare2::Client.new(:client_id => ENV["FOURSQUARE_ID"], :client_secret => ENV["FOURSQUARE_SECRET"], :api_version => '20140606')
-    res =@client.search_venues(:ll => "#{@org.latitude.to_s},#{@org.longitude.to_s}", :query => "#{@org.name}")
-    puts "#{@org.lat_lon}"
-    content = res.venues
-    content.each do |c|
-      begin
-        if !c.name.include? @org.name
-          fs = FoursquareVenue.create_with(:organization_id => @org.id, :name => c.name, :phone => c.contact.phone, :category => c.categories.first.name, :top_category => c.categories.first.parents, :address => c.location.address, :city => c.location.city, :postalcode => c.location.postalCode, :state => c.location.state, :lat => c.location.lat, :lng => c.location.lng).find_or_create_by(:foursquare_id => c.id)
-          puts fs.to_s
-          fs.save
-          fc = FoursquareCount.new(:foursquare_venue_id => fs.id, :checkins_count => c.stats.checkinsCount, :users_count => c.stats.usersCount, :tip_count => c.stats.tipCount)
-          fc.save
-        else
-          fs = FoursquareVenue.create_with(:organization_id => nil, :name => c.name, :phone => c.contact.phone, :category => c.categories.first.name, :top_category => c.categories.first.parents, :address => c.location.address, :city => c.location.city, :postalcode => c.location.postalCode, :state => c.location.state, :lat => c.location.lat, :lng => c.location.lng).find_or_create_by(:foursquare_id => c.id)
-          puts fs.to_s
-          fs.save
-          fc = FoursquareCount.new(:foursquare_venue_id => fs.id, :checkins_count => c.stats.checkinsCount, :users_count => c.stats.usersCount, :tip_count => c.stats.tipCount)
-          fc.save
-        end
-      rescue
+    org = Organization.find(org_id)
+    ll = org.latitude && org.longitude ? "#{org.latitude},#{org.longitude}" : nil
+    near = [org.city, org.postalcode].compact.join(" ").presence
+
+    FoursquarePlaces.search(query: org.name, ll: ll, near: near).each do |place|
+      own = place["name"].to_s.downcase.include?(org.name.to_s.downcase)
+      category = Array(place["categories"]).first || {}
+      location = place["location"] || {}
+
+      venue = FoursquareVenue.find_or_initialize_by(foursquare_id: place["fsq_place_id"] || place["fsq_id"])
+      venue.update!(
+        organization_id: own ? nil : org.id, name: place["name"], phone: place["tel"],
+        category: category["name"], top_category: category["short_name"],
+        address: location["address"], city: location["locality"], postalcode: location["postcode"],
+        state: location["region"], lat: (place["latitude"] || place.dig("geocodes", "main", "latitude")).to_s,
+        lng: (place["longitude"] || place.dig("geocodes", "main", "longitude")).to_s
+      )
+
+      if (stats = place["stats"])
+        FoursquareCount.create!(foursquare_venue_id: venue.id, tip_count: stats["total_tips"])
       end
     end
   end

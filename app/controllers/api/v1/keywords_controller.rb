@@ -1,6 +1,6 @@
 module Api
   module V1
-    class KeywordsController < ApplicationController
+    class KeywordsController < BaseController
       # Get all Items for the current user
       def keywords_by_account
         @items = current_user.accounts.where(id: params[:acc]).first.keywords
@@ -41,8 +41,8 @@ module Api
         end
         k = params[:keyword][:name]
         @kw = Keyword.find_or_create_by(name: k.downcase)
-        @kw.markets = params[:keyword][:markets]
-        @kw.tracks = params[:keyword][:tracks]
+        @kw.markets = Array(params[:keyword][:markets])
+        @kw.tracks = Array(params[:keyword][:tracks])
 
         if params[:keyword][:organization_id]
           @org = @acc.organizations.find(params[:keyword][:organization_id])

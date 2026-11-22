@@ -1,6 +1,6 @@
 module Api
   module V1
-    class SchedulesController < ApplicationController
+    class SchedulesController < BaseController
 
       def index
         acc = params[:acc]
@@ -16,7 +16,7 @@ module Api
       end
 
       def create
-        @schedule = Schedule.new(params[:schedule])
+        @schedule = Schedule.new(params.require(:schedule).permit(:name, :description, :scheduled))
         acc = params[:acc]
         @schedule.organization_id = params[:orgid]
         @schedule.sequence_id = 10

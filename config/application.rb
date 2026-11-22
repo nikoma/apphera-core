@@ -1,7 +1,6 @@
-require_relative 'boot'
+require_relative "boot"
 
 require "rails"
-# Pick the frameworks you want:
 require "active_model/railtie"
 require "active_job/railtie"
 require "active_record/railtie"
@@ -10,18 +9,26 @@ require "action_mailer/railtie"
 require "action_view/railtie"
 require "action_cable/engine"
 require "sprockets/railtie"
-# require "rails/test_unit/railtie"
 
-# Require the gems listed in Gemfile, including any gems
-# you've limited to :test, :development, or :production.
 Bundler.require(*Rails.groups)
 
-# Cable Chat Module
-module CableChat
-	# Application Class
+module Apphera
   class Application < Rails::Application
-    # Settings in config/environments/* take precedence over those specified here.
-    # Application configuration should go into files in config/initializers
-    # -- all .rb files in that directory are automatically loaded.
+    config.load_defaults 8.0
+
+    config.autoload_lib(ignore: %w[assets tasks])
+
+    # Background jobs run on Sidekiq (app/workers use Sidekiq::Job directly;
+    # ActiveJob is routed there too).
+    config.active_job.queue_adapter = :sidekiq
+
+    # The legacy schema has many nullable foreign keys (and a few associations
+    # to models that no longer exist), so keep belongs_to optional as before.
+    config.active_record.belongs_to_required_by_default = false
+
+    # db/structure.sql preserves the PostGIS / full-text indexes exactly.
+    config.active_record.schema_format = :ruby
+
+    config.time_zone = ENV.fetch("TIME_ZONE", "UTC")
   end
 end

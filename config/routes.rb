@@ -1,4 +1,15 @@
+require "sidekiq/web"
+require "sidekiq/cron/web"
+
 Rails.application.routes.draw do
+  get 'up' => 'rails/health#show', as: :rails_health_check
+
+  if defined?(Sidekiq::Web)
+    authenticate :admin_user do
+      mount Sidekiq::Web => '/admin/sidekiq'
+    end
+  end
+
 
   resources :posts
   devise_for :admin_users, ActiveAdmin::Devise.config
@@ -18,14 +29,7 @@ Rails.application.routes.draw do
   devise_scope :user do
     get '/revoke_login/:uid/:provider' => 'users/omniauth_callbacks#revoke_login', as: :revoke_login
   end
-  resources :companies, except: %i[new create] do
-    collection do
-      get :signup, path: 'sign_up'
-      post :register
-    end
-  end
 
-  post 'file/receive' => 'file#receive'
   get '/dashboard' => 'home#dashboard', as: :dashboard
 
   namespace :api, defaults: {format: 'json'} do
@@ -69,6 +73,37 @@ Rails.application.routes.draw do
       resources :countries
       get 'competitors/:acc/:id' => 'competitors#show'
       get 'reviews/crawl/:account_id/:organization_id' => 'reviews#crawl'
+      get 'rankings/:id' => 'rankings#index'
+      get 'reviewers/:id/reviews' => 'reviewers#reviewer_reviews'
+      get 'reviewers/:id' => "reviewers#show"
+      get 'reviews/:account_id/:organization_id' => 'reviews#show'
+      resources :content_providers
+      resources :geocomps
+    get 'sentiments/languages' => 'sentiments#languages'
+      get 'sentiments/:lang/:body' => 'sentiments#show'
+      post 'sentiments' => 'sentiments#complex'
+      get 'tracks' => 'tracks#index'
+      get 'tracks/:keyword_id/facebook' => 'tracks#facebook'
+      get 'tracks/:keyword_id/youtube' => 'tracks#youtube'
+      get 'tracks/:keyword_id/instagram' => 'tracks#instagram'
+      get 'tracks/:keyword_id/search/:market' => 'tracks#search'
+      get 'tracks/:keyword_id/twitter' => 'tracks#twitter'
+
+      resources :schedules
+      # post 'keywords/:account_id/:keyword' => 'keywords#create_for_account'
+      # post 'keywords/:acc/:org/:keyword' => 'keywords#create'
+      post 'keywords/:account_id' => 'keywords#create_for_account'
+      #post 'keywords/:acc/:org/' => 'keywords#create'
+      delete 'keywords/:acc/:org/:keyword_id' => 'keywords#delete_association'
+      get 'keywords/:acc/' => 'keywords#keywords_by_account'
+      get 'keywords/refresh/:keyword_id' => 'keywords#refresh_aggregates'
+      get 'keywords/:acc/:org' => 'keywords#index'
+      get 'links/:acc/:org' => 'links#index'
+      get 'markets' => 'markets#index'
+      resources :google
+    
+
+      # Social & search integrations
       post 'facebook/pages/settings' => 'facebook#pages_settings'
       post 'facebook/post', to: 'facebook#facebook_post'
       post 'facebook/pages/credentials', to: 'facebook#set_page_credentials'
@@ -88,53 +123,22 @@ Rails.application.routes.draw do
       post 'facebook/pages/posts/comment', to: 'facebook#post_comment'
       post 'facebook/pages/comments/reply', to: 'facebook#reply_to_comment'
       delete 'facebook/pages/comments/:account_id/:fb_id/:comment_id', to: 'facebook#delete_comment'
-      get 'rankings/:id' => 'rankings#index'
-      get 'reviewers/:id/reviews' => 'reviewers#reviewer_reviews'
-      get 'reviewers/:id' => "reviewers#show"
-      get 'reviews/:account_id/:organization_id' => 'reviews#show'
-      resources :content_providers
-      resources :geocomps
-resources :contents  
-    get 'sentiments/languages' => 'sentiments#languages'
-      get 'sentiments/:lang/:body' => 'sentiments#show'
       get 'senti/positive' => 'senti#positive'
       get 'senti/negative' => 'senti#negative'
       get 'senti/neutral' => 'senti#neutral'
       post 'senti/classify' => 'senti#classify'
       post 'senti/train' => 'senti#train'
       post 'senti/untrain' => 'senti#untrain'
-      post 'sentiments' => 'sentiments#complex'
       post 'behavior/classify' => 'behavior#classify'
       post 'behavior/train' => 'behavior#train'
       post 'behavior/untrain' => 'behavior#untrain'
-      get 'tracks' => 'tracks#index'
-      get 'tracks/:keyword_id/facebook' => 'tracks#facebook'
-      get 'tracks/:keyword_id/youtube' => 'tracks#youtube'
-      get 'tracks/:keyword_id/instagram' => 'tracks#instagram'
-      get 'tracks/:keyword_id/search/:market' => 'tracks#search'
-      get 'tracks/:keyword_id/twitter' => 'tracks#twitter'
-
-      resources :schedules
-      # post 'keywords/:account_id/:keyword' => 'keywords#create_for_account'
-      # post 'keywords/:acc/:org/:keyword' => 'keywords#create'
-      post 'keywords/:account_id' => 'keywords#create_for_account'
-      #post 'keywords/:acc/:org/' => 'keywords#create'
-      delete 'keywords/:acc/:org/:keyword_id' => 'keywords#delete_association'
-      get 'keywords/:acc/' => 'keywords#keywords_by_account'
-      get 'keywords/refresh/:keyword_id' => 'keywords#refresh_aggregates'
-      get 'keywords/:acc/:org' => 'keywords#index'
-      get 'links/:acc/:org' => 'links#index'
-      get 'markets' => 'markets#index'
-      resources :instagram
       get 'google_plus/people/search/:p' => 'google_plus#people_search'
-      #get 'google_plus/:acc/people/search/:p' => 'google_plus#people_search'
       get 'google_plus/people/:id/track' => 'google_plus#people_track'
       get 'google_plus/people/:id/activities' => 'google_plus#people_activities'
       get 'google_plus/people/:id/untrack' => 'google_plus#people_untrack'
       get 'google_plus/activity/:id/plusones' => 'google_plus#activity_plusones'
       get 'google_plus/activity/:id/reshares' => 'google_plus#activity_reshares'
       get 'google_plus/activity/:id/comments' => 'google_plus#activity_comments'
-      resources :google
       get 'twitter/app/credentials' => 'twitter#get_app_credentials'
       post 'twitter/app/credentials' => 'twitter#set_app_credentials'
       delete 'twitter/app/credentials' => 'twitter#delete_app_credentials'
@@ -148,9 +152,11 @@ resources :contents
       get 'twitter/users_count' => 'twitter#users_count'
       get 'twitter/newest' => 'twitter#newest'
       get 'twitter/timeline/:c_user_id' => 'twitter#read_timeline'
-      resources :twitter #wrap apphera twitter API
-    
-      resources :apps, only: %i[index]
+      get 'twitter/user_followers_ranking' => 'twitter#user_followers_ranking'
+      get 'twitter/credentials/:account_id' => 'twitter#get_credentials'
+      delete 'twitter/credentials/:account_id/:id' => 'twitter#delete_credentials'
+      get 'foursquare/:acc/:org' => 'foursquare#index'
+      get 'yelp' => 'yelp#index'
     end
   end
 end

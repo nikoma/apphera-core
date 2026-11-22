@@ -1,6 +1,6 @@
 module Api
   module V1
-    class AnalyticsController < ApplicationController
+    class AnalyticsController < BaseController
       def index
         render :json => @current_user.accounts.where(id: params[:account_id]).first.named_queries
       end
@@ -36,7 +36,7 @@ module Api
 
       def create
         @account = @current_user.accounts.find(params[:account_id])
-        @named_query = NamedQuery.create(params[:name_query])
+        @named_query = NamedQuery.create(params.require(:name_query).permit(:name, :description, query: {}, placeholders: {}))
         @named_query.account_id = @account.id
         @named_query.api_partner_id = @current_user.id
         @named_query.save
@@ -44,7 +44,7 @@ module Api
 
       def query
         @account = @current_user.accounts.find(params[:account_id])
-        @named_query = @account.named_query.find(params[:query_id])
+        @named_query = @account.named_queries.find(params[:query_id])
         render :status => 200, :json => @named_query.query
       end
 
@@ -58,7 +58,7 @@ module Api
           return
         end
         @kw = Keyword.find(params[:keyword_id])
-        best_hours = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', '#{@kw.name}')").select("EXTRACT(HOUR from created_at)").group("EXTRACT(HOUR FROM created_at)").order("EXTRACT(HOUR from created_at)").count
+        best_hours = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', ?)", @kw.name).select("EXTRACT(HOUR from created_at)").group("EXTRACT(HOUR FROM created_at)").order("EXTRACT(HOUR from created_at)").count
         render :json => best_hours
       end
 
@@ -110,24 +110,24 @@ module Api
 
         @kw = newkeys.join(" | ")
 
-        sentiment_positive = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', '#{@kw}')").where("sentiment > ?", 0.0).count
-        sentiment_neutral = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', '#{@kw}')").where("sentiment = 0").count
-        sentiment_negative = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', '#{@kw}')").where("sentiment < ?", 0).count
-        tweets_total = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', '#{@kw}')").count
-        tweets_per_day = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', '#{@kw}')").select("EXTRACT(DAY from created_at)").group("EXTRACT(DAY FROM created_at)").order("EXTRACT(DAY from created_at)").count
+        sentiment_positive = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', ?)", @kw).where("sentiment > ?", 0.0).count
+        sentiment_neutral = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', ?)", @kw).where("sentiment = 0").count
+        sentiment_negative = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', ?)", @kw).where("sentiment < ?", 0).count
+        tweets_total = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', ?)", @kw).count
+        tweets_per_day = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', ?)", @kw).select("EXTRACT(DAY from created_at)").group("EXTRACT(DAY FROM created_at)").order("EXTRACT(DAY from created_at)").count
         tweets_average_per_day = tweets_per_day.values.inject { |sum, el| sum + el }.to_f / tweets_per_day.size
-        tweets_with_links = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', '#{@kw}')").where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', 'https | http')").count
+        tweets_with_links = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', ?)", @kw).where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', 'https | http')").count
         tweets_with_links_percentage = tweets_with_links.to_f / tweets_total * 100
         max_tweets_quantity = tweets_per_day.values.max
         tweets_period_high = tweets_per_day.select { |k, v| v == max_tweets_quantity }
         min_tweets_quantity = tweets_per_day.values.min
         tweets_period_low = tweets_per_day.select { |k, v| v == min_tweets_quantity }
-        tweets_unique_authors = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', '#{@kw}')").distinct(:twitter_user_id).count
-        tweets_retweets_total = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', '#{@kw}')").sum(:retweet_count)
+        tweets_unique_authors = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', ?)", @kw).distinct(:twitter_user_id).count
+        tweets_retweets_total = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', ?)", @kw).sum(:retweet_count)
         tweets_retweets_percentage = tweets_retweets_total.to_f / tweets_total * 100
-        tweets_top_languages = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', '#{@kw}')").group(:lang).count(:lang) #json
+        tweets_top_languages = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', ?)", @kw).group(:lang).count(:lang) #json
         # tweets_top_language = tweets_top_languages.values.inject{ |sum, el| sum + el }.to_f
-        tweets_top_days_by_reach = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', '#{@kw}')").select("EXTRACT(DAY from created_at)").group("EXTRACT(DAY FROM created_at)").order("EXTRACT(DAY from created_at)").sum(:followers_count)
+        tweets_top_days_by_reach = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', ?)", @kw).select("EXTRACT(DAY from created_at)").group("EXTRACT(DAY FROM created_at)").order("EXTRACT(DAY from created_at)").sum(:followers_count)
         tweets_top_mentions = 0
         tweets_top_influencers = 0
 
@@ -152,24 +152,24 @@ module Api
         kw = Keyword.find(params[:keyword_id])
         @kw = kw.name.gsub(" ", " & ")
 
-        sentiment_positive = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', '#{@kw}')").where("sentiment > ?", 0.0).count
-        sentiment_neutral = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', '#{@kw}')").where("sentiment = 0").count
-        sentiment_negative = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', '#{@kw}')").where("sentiment < ?", 0).count
-        tweets_total = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', '#{@kw}')").count
-        tweets_per_day = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', '#{@kw}')").select("EXTRACT(DAY from created_at)").group("EXTRACT(DAY FROM created_at)").order("EXTRACT(DAY from created_at)").count
+        sentiment_positive = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', ?)", @kw).where("sentiment > ?", 0.0).count
+        sentiment_neutral = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', ?)", @kw).where("sentiment = 0").count
+        sentiment_negative = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', ?)", @kw).where("sentiment < ?", 0).count
+        tweets_total = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', ?)", @kw).count
+        tweets_per_day = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', ?)", @kw).select("EXTRACT(DAY from created_at)").group("EXTRACT(DAY FROM created_at)").order("EXTRACT(DAY from created_at)").count
         tweets_average_per_day = tweets_per_day.values.inject { |sum, el| sum + el }.to_f / tweets_per_day.size
-        tweets_with_links = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', '#{@kw}')").where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', 'href')").count
+        tweets_with_links = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', ?)", @kw).where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', 'href')").count
         tweets_with_links_percentage = tweets_with_links.to_f / tweets_total * 100
         max_tweets_quantity = tweets_per_day.values.max
         tweets_period_high = tweets_per_day.select { |k, v| v == max_tweets_quantity }
         min_tweets_quantity = tweets_per_day.values.min
         tweets_period_low = tweets_per_day.select { |k, v| v == min_tweets_quantity }
-        tweets_unique_authors = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', '#{@kw}')").distinct(:twitter_user_id).count
-        tweets_retweets_total = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', '#{@kw}')").sum(:retweet_count)
+        tweets_unique_authors = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', ?)", @kw).distinct(:twitter_user_id).count
+        tweets_retweets_total = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', ?)", @kw).sum(:retweet_count)
         tweets_retweets_percentage = tweets_retweets_total.to_f / tweets_total * 100
-        tweets_top_languages = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', '#{@kw}')").group(:lang).count(:lang) #json
+        tweets_top_languages = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', ?)", @kw).group(:lang).count(:lang) #json
         # tweets_top_language = tweets_top_languages.values.inject{ |sum, el| sum + el }.to_f
-        tweets_top_days_by_reach = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', '#{@kw}')").select("EXTRACT(DAY from created_at)").group("EXTRACT(DAY FROM created_at)").order("EXTRACT(DAY from created_at)").sum(:followers_count)
+        tweets_top_days_by_reach = Tweet.where("created_at >=? and created_at <=?", from, to).where("to_tsvector('simple', body->>'text') @@ to_tsquery('simple', ?)", @kw).select("EXTRACT(DAY from created_at)").group("EXTRACT(DAY FROM created_at)").order("EXTRACT(DAY from created_at)").sum(:followers_count)
         tweets_top_mentions = 0
         tweets_top_influencers = 0
 

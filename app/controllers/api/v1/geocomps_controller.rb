@@ -1,6 +1,6 @@
 module Api
   module V1
-    class GeocompsController < ApplicationController
+    class GeocompsController < BaseController
       # Get all Items for the current user
       def index
         radius = params[:r].to_f || 1.0

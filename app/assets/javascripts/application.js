@@ -26,7 +26,7 @@
 //= require cable
 //= require summernote
 //= require main/toastr.min.js
-//= require local-time
+//= require local-time.es2017-umd
 //= require jquery_nested_form
 //= require jquery.validate
 //= require jquery.validate.additional-methods

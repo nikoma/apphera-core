@@ -1,10 +1,9 @@
 class KeywordAggregateWorker
-  include Sidekiq::Worker
+  include Sidekiq::Job
 
   def perform(id)
     kw = Keyword.find id
-    @kw = kw.name.gsub(' ', ' & ') unless kw.name.include? "&"
-    tweets_total = Tweet.where("to_tsvector('english', body->>'text') @@ to_tsquery('english', '#{@kw}')").count
+    tweets_total = Tweet.matching(kw.name.delete("&"), config: "english").count
     facebook_total = FacebookItem.where(keyword_id: kw.id).count
     instagram_total = InstagramItem.where(keyword_id: kw.id).count
     youtube_total = YoutubeVideo.where(keyword_id: kw.id).count

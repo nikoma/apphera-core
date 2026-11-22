@@ -2,20 +2,18 @@
 # of editing this file, please use the migrations feature of Active Record to
 # incrementally modify your database, and then regenerate this schema definition.
 #
-# Note that this schema.rb definition is the authoritative source for your
-# database schema. If you need to create the application database on another
-# system, you should be using db:schema:load, not running all the migrations
-# from scratch. The latter is a flawed and unsustainable approach (the more migrations
-# you'll amass, the slower it'll run and the greater likelihood for issues).
+# This file is the source Rails uses to define your schema when running `bin/rails
+# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to
+# be faster and is potentially less error prone than running all of your
+# migrations from scratch. Old migrations may fail to apply correctly if those
+# migrations use external dependencies or application code.
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema.define(version: 2018_08_20_185427) do
-
+ActiveRecord::Schema[8.0].define(version: 2026_11_22_051000) do
   # These are extensions that must be enabled in order to support this database
-  enable_extension "plpgsql"
-  enable_extension "postgis"
-  enable_extension "postgis_topology"
+  enable_extension "hstore"
+  enable_extension "pg_catalog.plpgsql"
 
   create_table "account_types", id: :serial, force: :cascade do |t|
     t.string "name", limit: 255
@@ -156,6 +154,16 @@ ActiveRecord::Schema.define(version: 2018_08_20_185427) do
     t.string "partner_token", limit: 255
     t.index ["name"], name: "index_api_partners_on_name"
     t.index ["token"], name: "index_api_partners_on_token"
+  end
+
+  create_table "authentications", force: :cascade do |t|
+    t.bigint "user_id"
+    t.string "provider"
+    t.string "uid"
+    t.string "token"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id"], name: "index_authentications_on_user_id"
   end
 
   create_table "campaigns", id: :serial, force: :cascade do |t|
@@ -545,6 +553,29 @@ ActiveRecord::Schema.define(version: 2018_08_20_185427) do
     t.index ["keyword_id"], name: "index_instagram_items_on_keyword_id"
   end
 
+  create_table "items", force: :cascade do |t|
+    t.string "subject"
+    t.text "body"
+    t.float "rating"
+    t.string "source"
+    t.integer "folder"
+    t.boolean "new", default: true
+    t.boolean "completed", default: false
+    t.boolean "visible", default: true
+    t.datetime "reminder"
+    t.hstore "properties"
+    t.bigint "account_id"
+    t.bigint "organization_id"
+    t.bigint "reviewer_id"
+    t.bigint "kind_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_items_on_account_id"
+    t.index ["kind_id"], name: "index_items_on_kind_id"
+    t.index ["organization_id"], name: "index_items_on_organization_id"
+    t.index ["reviewer_id"], name: "index_items_on_reviewer_id"
+  end
+
   create_table "job_observers", id: :serial, force: :cascade do |t|
     t.integer "schedule_id"
     t.integer "retry_count"
@@ -591,18 +622,6 @@ ActiveRecord::Schema.define(version: 2018_08_20_185427) do
     t.text "description"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-  end
-
-  create_table "layer", primary_key: ["topology_id", "layer_id"], force: :cascade do |t|
-    t.integer "topology_id", null: false
-    t.integer "layer_id", null: false
-    t.string "schema_name", null: false
-    t.string "table_name", null: false
-    t.string "feature_column", null: false
-    t.integer "feature_type", null: false
-    t.integer "level", default: 0, null: false
-    t.integer "child_id"
-    t.index ["schema_name", "table_name", "feature_column"], name: "layer_schema_name_table_name_feature_column_key", unique: true
   end
 
   create_table "likes", id: :serial, force: :cascade do |t|
@@ -806,6 +825,24 @@ ActiveRecord::Schema.define(version: 2018_08_20_185427) do
     t.datetime "updated_at", null: false
   end
 
+  create_table "rankings", force: :cascade do |t|
+    t.integer "rank"
+    t.string "name"
+    t.string "url"
+    t.string "token"
+    t.jsonb "ranks", default: {}
+    t.bigint "organization_id"
+    t.bigint "keyword_id"
+    t.bigint "content_provider_id"
+    t.bigint "market_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["content_provider_id"], name: "index_rankings_on_content_provider_id"
+    t.index ["keyword_id"], name: "index_rankings_on_keyword_id"
+    t.index ["market_id"], name: "index_rankings_on_market_id"
+    t.index ["organization_id"], name: "index_rankings_on_organization_id"
+  end
+
   create_table "ratings", id: :serial, force: :cascade do |t|
     t.integer "ratingcount"
     t.float "rating"
@@ -987,13 +1024,6 @@ ActiveRecord::Schema.define(version: 2018_08_20_185427) do
     t.index ["updated_at"], name: "index_sessions_on_updated_at"
   end
 
-  create_table "spatial_ref_sys", primary_key: "srid", id: :integer, default: nil, force: :cascade do |t|
-    t.string "auth_name", limit: 256
-    t.integer "auth_srid"
-    t.string "srtext", limit: 2048
-    t.string "proj4text", limit: 2048
-  end
-
   create_table "subscriptions", id: :serial, force: :cascade do |t|
     t.integer "user_id"
     t.datetime "created_at", null: false
@@ -1056,14 +1086,6 @@ ActiveRecord::Schema.define(version: 2018_08_20_185427) do
     t.string "description", limit: 255
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-  end
-
-  create_table "topology", id: :serial, force: :cascade do |t|
-    t.string "name", null: false
-    t.integer "srid", null: false
-    t.float "precision", null: false
-    t.boolean "hasz", default: false, null: false
-    t.index ["name"], name: "topology_name_key", unique: true
   end
 
   create_table "tracks", id: :serial, force: :cascade do |t|
@@ -1189,11 +1211,14 @@ ActiveRecord::Schema.define(version: 2018_08_20_185427) do
     t.boolean "is_reseller"
     t.integer "referred_by"
     t.string "authentication_token", limit: 255
+    t.string "provider"
+    t.string "uid"
     t.index ["account_id"], name: "index_users_on_account_id"
     t.index ["api_key"], name: "index_users_on_api_key"
     t.index ["authentication_token"], name: "index_users_on_authentication_token"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["is_reseller"], name: "index_users_on_is_reseller"
+    t.index ["provider", "uid"], name: "index_users_on_provider_and_uid", unique: true
     t.index ["referred_by"], name: "index_users_on_referred_by"
     t.index ["reseller_id"], name: "index_users_on_reseller_id"
   end
@@ -1263,12 +1288,10 @@ ActiveRecord::Schema.define(version: 2018_08_20_185427) do
     t.string "html_content", limit: 255
     t.json "thumbnails"
     t.string "player_url", limit: 255
-    t.integer "view_count"
-    t.integer "favorite_count"
+    t.bigint "view_count"
+    t.bigint "favorite_count"
     t.datetime "created_at"
     t.index ["keyword_id"], name: "index_youtube_videos_on_keyword_id"
     t.index ["video_id"], name: "index_youtube_videos_on_video_id"
   end
-
-  add_foreign_key "layer", "topology", name: "layer_topology_id_fkey"
 end

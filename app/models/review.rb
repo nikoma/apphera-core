@@ -49,15 +49,15 @@ class Review < ActiveRecord::Base
 
   def self.text_search(query, org_id)
     if query.present?
-      where("body @@ :q", q: query).where("organization_id = #{org_id}") #.where("body @@ :q", q: params["query"])
+      where("body @@ :q", q: query).where(organization_id: org_id) #.where("body @@ :q", q: params["query"])
     else
-      where("organization_id = #{org_id}")
+      where(organization_id: org_id)
     end
   end
 
   def self.all_reviews(params, org_id)
 
-    where("organization_id = #{org_id}")
+    where(organization_id: org_id)
 
   end
 

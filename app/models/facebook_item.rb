@@ -4,6 +4,7 @@ class FacebookItem < ActiveRecord::Base
   before_save :predict
 
   def predict
-    self.sentiment  = DictionarySentiment.new.classify("en", self.body["message"])[:sentiment].to_f || 0.0
+    text = body.is_a?(Hash) ? (body["message"] || body["name"]) : nil
+    self.sentiment = DictionarySentiment.new.classify("en", text)[:sentiment].to_f
   end
 end

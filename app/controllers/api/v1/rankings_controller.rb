@@ -1,6 +1,6 @@
 module Api
   module V1
-    class RankingsController < ApplicationController
+    class RankingsController < BaseController
 
       def index
         render :json => Keyword.find(params[:id]).rankings.first

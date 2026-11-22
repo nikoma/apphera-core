@@ -1,6 +1,6 @@
 module Api
   module V1
-    class MarketsController < ApplicationController
+    class MarketsController < BaseController
 
       def index
         @markets = Market.all

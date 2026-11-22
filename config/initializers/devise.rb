@@ -1,4 +1,3 @@
-require "omniauth-google-oauth2"
 # Use this hook to configure devise mailer, warden hooks and so forth.
 # Many of these configuration options can be set straight in your model.
 Devise.setup do |config|
@@ -7,12 +6,12 @@ Devise.setup do |config|
   # confirmation, reset password and unlock tokens in the database.
   # Devise will use the `secret_key_base` as its `secret_key`
   # by default. You can change it below and use your own secret key.
-  config.secret_key = '2094c29a99b114eausudyfoas76dfa76sdfo7asydf87a6sdf87asdf7asodf76asd8f76dc'
+  # config.secret_key = (defaults to secret_key_base)
   # ==> Mailer Configuration
   # Configure the e-mail address which will be shown in Devise::Mailer,
   # note that it will be overwritten if you use your own mailer class
   # with default "from" parameter.
-  config.mailer_sender = 'info@manek.com'
+  config.mailer_sender = ENV.fetch("MAILER_SENDER", "noreply@example.com")
 
   # Configure the class responsible to send e-mails.
   # config.mailer = 'Devise::Mailer'
@@ -284,7 +283,7 @@ Devise.setup do |config|
   # config.navigational_formats = ['*/*', :html]
 
   # The default HTTP method used to sign out a resource. Default is :delete.
-  config.sign_out_via = [:delete, :get]
+  config.sign_out_via = :delete
 
   # ==> OmniAuth
   # Add a new OmniAuth provider. Check the wiki for more information on setting
@@ -313,9 +312,11 @@ Devise.setup do |config|
   # When using OmniAuth, Devise cannot automatically set OmniAuth path,
   # so you need to do it manually. For the users scope, it would be:
   # config.omniauth_path_prefix = '/my_engine/users/auth'
-  config.omniauth :facebook, "207039", "7dd6d596a"
-  config.omniauth :twitter,  "bv7ABsC",  "kDtoT9gzi0g"
-  config.omniauth :google_oauth2,  "159t2jaujgbeoul.apps.googleusercontent.com",  "lz0gnrs"
-  config.omniauth :microsoft_live,  "81",  "U2Ybu"
+  # OAuth providers: credentials come from the environment (see .env.example).
+  config.omniauth :facebook, ENV["FACEBOOK_APP_ID"], ENV["FACEBOOK_APP_SECRET"], scope: "email,public_profile"
+  config.omniauth :twitter, ENV["TWITTER_API_KEY"], ENV["TWITTER_API_SECRET"]
+  config.omniauth :google_oauth2, ENV["GOOGLE_CLIENT_ID"], ENV["GOOGLE_CLIENT_SECRET"]
+  config.omniauth :entra_id, client_id: ENV["MICROSOFT_CLIENT_ID"], client_secret: ENV["MICROSOFT_CLIENT_SECRET"],
+                             tenant_id: ENV.fetch("MICROSOFT_TENANT_ID", "common")
 
 end

@@ -4,7 +4,7 @@ class Organization < ActiveRecord::Base
   geocoded_by :address
   #after_validation :geocode
   #before_create :check_existing
-  serialize :reviewers_list
+  serialize :reviewers_list, coder: YAML
   #include Tire::Model::Search
   #include Tire::Model::Callbacks
   after_create :create_schedule
@@ -16,8 +16,6 @@ class Organization < ActiveRecord::Base
   has_many :task_results
   has_many :foursquare_venues
   has_many :tasks, :through => :task_results
-  has_many :twitter_counts, :through => :twitter_urls
-  has_many :reviewers, :through => :reviews
   has_many :aggregate_results
   has_many :facebookpages
   has_many :reviews
@@ -30,19 +28,21 @@ class Organization < ActiveRecord::Base
   has_many :organization_links
   has_many :provider_slugs
   has_many :posts
-  #has_many :items
+  has_many :items
   has_many :uptime_monitors
   has_many :facebook_page_credentials
   has_and_belongs_to_many :keywords
   has_and_belongs_to_many :facebook_urls
   has_and_belongs_to_many :twitter_urls
   has_many :rankings
+  # through-associations must follow their source associations (Rails 7+)
+  has_many :reviewers, :through => :reviews
+  has_many :twitter_counts, :through => :twitter_urls
   #validates_uniqueness_of :yahooslug
   has_and_belongs_to_many(:organizations,
                           :join_table => "competitors_organizations",
                           :foreign_key => "organization_a_id",
-                          :association_foreign_key => "organization_b_id",
-                          :uniq => true)
+                          :association_foreign_key => "organization_b_id")
   #Tire.configure do
   #  url TIRE_IP
   #end

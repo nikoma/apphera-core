@@ -1,5 +1,5 @@
 class KeywordAnalyticsWorker
-  include Sidekiq::Worker
+  include Sidekiq::Job
 
   #I just need to query all this from keywords and THEN do it for the campaign
   # what time frame? Hourly?
@@ -7,8 +7,7 @@ class KeywordAnalyticsWorker
   def perform(kw_id, date_range)
     date_range = 7.days.ago
     kw = Keyword.find(kw_id)
-    @kw = kw.name.gsub!(' ', ' & ')
-    @kw = 'porsche' #todo: REMOVE ME
+    @kw = kw.name.gsub(' ', ' & ')
     # in the beginning also query empty tracks as its faster to do. iterate over items. add source amounts
 
     facebook_total = kw.facebook_items.where("created_at <= ?", date_range).count
@@ -30,7 +29,7 @@ class KeywordAnalyticsWorker
     top_influencers = 0 #kw - returns an array by followers count by now? maybe klout - klout maybe fastest!!!
     # todo: get the twitter results from the twitter worker
     # # Twitter is rolled into the above and also seperate
-    # tweets_total =  Tweet.where("created_at >=?", date_range).where("to_tsvector('english', body->>'text') @@ to_tsquery('english', '#{@kw}')").count
+    # tweets_total =  Tweet.where("created_at >=?", date_range).where("to_tsvector('english', body->>'text') @@ to_tsquery('english', ?)", @kw).count
     # tweets_average_per_day = 0 #from keywords
     # tweets_with_links = 0 #percentage from keywords
     # tweets_period_high = 0 #from keywords

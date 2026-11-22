@@ -1,6 +1,6 @@
 module Api
   module V1
-    class CountriesController < ApplicationController
+    class CountriesController < BaseController
       def index
         @countries = CountryCodes.all
       end

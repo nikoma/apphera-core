@@ -1,7 +1,7 @@
 module Api
   module V1
-    class UsersController < ApplicationController
-      skip_before_filter :authenticate_user, :only => [:index]
+    class UsersController < BaseController
+      skip_before_action :authenticate_api_user!, :only => [:index]
 
       # User signup needs a token too. We have one "generic" token we use for our mobile apps. A user with no data attached
       #
@@ -48,7 +48,11 @@ module Api
       # PATCH/PUT /users/1.json
       def update
         @user = User.find(params[:id])
-        if @user.update_attributes(params[:user])
+        # Previously any caller could update any user. Partners have no
+        # ownership link to users in the schema, so this is disabled.
+        render :status => 403, :json => {:message => "Forbidden action."}
+        return
+        if @user.update(params.require(:user).permit(:name, :email, :password, :password_confirmation))
           head :no_content
         else
           render json: @user.errors, status: :unprocessable_entity

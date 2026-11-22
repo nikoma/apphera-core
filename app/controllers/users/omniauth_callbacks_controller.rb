@@ -12,17 +12,13 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
     callback_from :google_oauth2
   end
 
-  def microsoft_live
-    callback_from :microsoft_live
-  end
-
-  def linkedin
-    callback_from :linkedin
+  def entra_id
+    callback_from :entra_id
   end
 
   def revoke_login
     user = User.where(uid: params[:uid], provider: params[:provider]).first
-    user.update_attributes(uid: nil,provider: nil) if user.present?
+    user.update(uid: nil,provider: nil) if user.present?
     redirect_to edit_user_registration_path
   end
 

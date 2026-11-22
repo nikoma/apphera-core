@@ -1,257 +1,189 @@
 module Api
   module V1
-    class FacebookController < ApplicationController
-      # TODO: backport part of apphera enterprise API
+    # Facebook Pages publishing, credentials and moderation via the Graph API (Koala).
+    class FacebookController < BaseController
+      rescue_from Koala::Facebook::APIError do |e|
+        render status: :bad_gateway, json: { message: "Facebook API error", error: e.fb_error_message || e.message }
+      end
 
+      # POST /facebook/post: post with a stored token (must be a Page token;
+      # Facebook removed posting to personal timelines in 2018).
       def facebook_post
-        fp = FacebookPost.create!(params[:facebook_post].merge(:api_partner_id => current_user.id))
-        if fp.post_date != nil and fp.post_date > DateTime.now
-          render :json => {:message => 'Scheduled for: ' + fp.post_date.to_s}
+        attrs = params.require(:facebook_post).permit(:account_id, :organization_id, :post_date, :token, :body,
+                                                      :picture, :link, :name, :description)
+        current_user.accounts.find(attrs[:account_id]) if attrs[:account_id].present?
+        fp = FacebookPost.create!(attrs.merge(api_partner_id: current_user.id))
+        if fp.post_date.present? && fp.post_date > Time.current
+          FacebookPostWorker.perform_at(fp.post_date, fp.id)
+          render json: { message: "Scheduled for: #{fp.post_date}" }
         else
           FacebookPostWorker.perform_async(fp.id)
-          render :json => {:message => 'queued massage: ' + fp.to_json}
+          render json: { message: "queued message: #{fp.to_json}" }
         end
       end
 
+      # POST /facebook/pages/post
       def page_post
+        attrs = params.require(:facebook_page_post).permit(:account_id, :organization_id, :page_id, :post_date, :body,
+                                                           :picture, :link, :description, :post_as_user, :c_user_id)
+        account = current_user.accounts.find_by(id: attrs[:account_id])
+        return render(status: :not_found, json: { message: "Please provide a valid account_id" }) unless account
 
-        begin
-          account = @current_user.accounts.find(params[:facebook_page_post][:account_id])
-        rescue
-          render :status => 404, :json => {:message => 'Please provide a valid account_id'}
-          return
-        end
-
-        fp = FacebookPagePost.create!(params[:facebook_page_post].merge(:api_partner_id => current_user.id))
-
-        if fp.post_date != nil and fp.post_date > DateTime.now
-          render :json => {:message => 'queued message '}
+        fp = FacebookPagePost.create!(attrs.merge(api_partner_id: current_user.id))
+        if fp.post_date.present? && fp.post_date > Time.current
+          FacebookPagePostWorker.perform_at(fp.post_date, fp.id)
         else
           FacebookPagePostWorker.perform_async(fp.id)
-          render :json => {:message => 'queued massage'}
         end
+        render json: { message: "queued message" }
       end
 
-      # TODO: persist? yes/no?
       def read_wall
-        @account = current_user.accounts.where(id: params[:account_id]).first
-        page_token = @account.facebook_page_credentials.where(fb_id: params[:fb_id]).first.access_token
-        @page_graph = Koala::Facebook::API.new(page_token)
-        render :json => @page_graph.get_connection('me', 'feed')
+        render json: page_graph(params[:account_id], params[:fb_id]).get_connections("me", "feed")
       end
 
       def read_wall_comments
-        @account = current_user.accounts.where(id: params[:account_id]).first
-        page_token = @account.facebook_page_credentials.where(fb_id: params[:fb_id]).first.access_token
-        @page_graph = Koala::Facebook::API.new(page_token)
-        render :json => @page_graph.get_connections('me', 'feed', :fields=>"message,id,created_time, comments.fields(comments.fields(from,message),message,from),from")
+        render json: page_graph(params[:account_id], params[:fb_id]).get_connections(
+          "me", "feed",
+          fields: "message,id,created_time,from,comments{message,from,created_time,comments{message,from,created_time}}"
+        )
       end
+
+      # --- Page credentials -------------------------------------------------
 
       def set_page_credentials
-        user_access_token = params[:user_access_token]
-        account_id = params[:account_id]
-        c_user_id = params[:c_user_id] || ''
-        @account = current_user.accounts.where(id: account_id).first
-        FacebookPagesCredentialsWorker.perform_async(@account.id, user_access_token, c_user_id)
-        render :json => {:message => 'requesting facebook credentials for account: ' + @account.id.to_s}
+        account = account!(params[:account_id])
+        FacebookPagesCredentialsWorker.perform_async(account.id, params[:user_access_token], params[:c_user_id].to_s)
+        render json: { message: "requesting facebook credentials for account: #{account.id}" }
       end
-
-      #:account_id/:c_user_id
-      def set_page_credentials_from_c_user
-        c_user_id = params[:c_user_id]
-        account_id = params[:account_id]
-        fbc = current_user.accounts.where(id: account_id).first.facebook_credentials.where(c_user_id: c_user_id).first
-        FacebookPagesCredentialsWorker.perform_async(account_id, fbc.access_token, c_user_id)
-        render :json => {:message => 'requesting facebook credentials for user: ' + c_user_id}
-
-
-      end
-
-
 
       def set_page_credentials_short_token
-        user_access_token = params[:user_access_token]
-        account_id = params[:account_id]
-        c_user_id = params[:c_user_id] || ''
-        app_id = params[:app_id]
-        app_secret = params[:app_secret]
-        fb_auth = FbGraph::Auth.new(app_id, app_secret)
-        fb_auth.exchange_token! user_access_token
-        user_access_token = fb_auth.access_token
-        @account = current_user.accounts.where(id: account_id).first
-        FacebookPagesCredentialsWorker.perform_async(@account.id, user_access_token, c_user_id)
-        render :json => {:message => 'requesting facebook credentials for account: ' + @account.id.to_s}
+        account = account!(params[:account_id])
+        token = FacebookGraph.long_lived_token(params[:user_access_token], app_id: params[:app_id], app_secret: params[:app_secret])
+        FacebookPagesCredentialsWorker.perform_async(account.id, token, params[:c_user_id].to_s)
+        render json: { message: "requesting facebook credentials for account: #{account.id}" }
+      end
+
+      def set_page_credentials_from_c_user
+        account = account!(params[:account_id])
+        user = account.facebook_credentials.find_by!(c_user_id: params[:c_user_id])
+        FacebookPagesCredentialsWorker.perform_async(account.id, user.access_token, user.c_user_id)
+        render json: { message: "requesting facebook credentials for user: #{user.c_user_id}" }
       end
 
       def get_page_credentials
-        account_id = params[:account_id]
-        @account = current_user.accounts.where(id: account_id).first
-        render :json => @account.facebook_page_credentials
+        render json: account!(params[:account_id]).facebook_page_credentials
       end
+
       def get_page_credentials_by_user
-        account_id = params[:account_id]
-        c_user_id = params[:c_user_id]
-        @credentials = current_user.accounts.where(id: account_id).first.facebook_credentials.where(c_user_id: c_user_id).first.facebook_page_credentials
-        render :json => @credentials.to_json
+        render json: account!(params[:account_id]).facebook_credentials.find_by!(c_user_id: params[:c_user_id]).facebook_page_credentials
       end
 
       def delete_page_credentials
-        @account = current_user.accounts.where(id: params[:account_id]).first
-        begin
-          @credentials = @account.facebook_page_credentials.where(fb_id: params[:fb_id]).first
-          @credentials.destroy
-        rescue
-          render :status => 404, :json => {:message => 'record not found'}
-          return
-        end
-        render :json => {:message => 'Record deleted'}
+        credential = account!(params[:account_id]).facebook_page_credentials.find_by(fb_id: params[:fb_id])
+        return render(status: :not_found, json: { message: "record not found" }) unless credential
+
+        credential.destroy
+        render json: { message: "Record deleted" }
       end
 
+      # --- User credentials ---------------------------------------------------
+
       def set_credentials
-        user_access_token = params[:facebook_credential][:user_access_token]
-        account_id = params[:facebook_credential][:account_id]
-        c_user_id = params[:facebook_credential][:c_user_id]
-        app_id = params[:facebook_credential][:app_id]
-        app_secret = params[:facebook_credential][:app_secret]
-        fb_auth = FbGraph::Auth.new(app_id, app_secret)
-        fb_auth.exchange_token! user_access_token
-        user_access_token = fb_auth.access_token.to_s
-        # organization_id = params[:organization_id] || nil
-        @account = current_user.accounts.where(id: params[:facebook_credential][:account_id]).first
-        @fb = FacebookCredential.find_or_initialize_by(c_user_id: c_user_id)
-        @fb.update(account_id: @account.id)
-        @fb.update(access_token: user_access_token)
-        @fb.save
-        render :json => {:message => 'stored facebook credentials for account: ' + @account.id.to_s}
+        attrs = params.require(:facebook_credential).permit(:user_access_token, :account_id, :c_user_id, :app_id, :app_secret)
+        account = account!(attrs[:account_id])
+        token = FacebookGraph.long_lived_token(attrs[:user_access_token], app_id: attrs[:app_id], app_secret: attrs[:app_secret])
+        credential = account.facebook_credentials.find_or_initialize_by(c_user_id: attrs[:c_user_id])
+        credential.update!(access_token: token)
+        render json: { message: "stored facebook credentials for account: #{account.id}" }
       end
 
       def get_all_credentials
-        @account = current_user.accounts.where(id: params[:account_id]).first
-        credentials = @account.facebook_credentials
-        render :json => credentials.to_json
+        render json: account!(params[:account_id]).facebook_credentials
       end
+
       def get_credentials
-        account_id = params[:account_id]
-        @account = current_user.accounts.where(id: account_id).first
-        @fb_credentials = @account.facebook_credentials.where(c_user_id: params[:c_user_id]).first
-        render :json => @fb_credentials.to_json
+        render json: account!(params[:account_id]).facebook_credentials.find_by(c_user_id: params[:c_user_id])
       end
 
       def delete_credentials
-        @account = current_user.accounts.where(id: params[:account_id]).first
-        begin
-          @credentials = @account.facebook_credentials.where(c_user_id: params[:c_user_id]).first
-          @credentials.destroy
-        rescue
-          render :status => 404, :json => {:message => 'record not found'}
-          return
-        end
-        render :json => {:message => 'Record deleted'}
+        credential = account!(params[:account_id]).facebook_credentials.find_by(c_user_id: params[:c_user_id])
+        return render(status: :not_found, json: { message: "record not found" }) unless credential
+
+        credential.destroy
+        render json: { message: "Record deleted" }
       end
 
-      def delete_post
-        access_token = current_user.accounts.find(params[:account_id]).facebook_page_credentials.where(fb_id: params[:fb_id]).first.access_token
-        begin
-          FbGraph::Post.new(params[:post_id], :access_token => access_token).destroy
-        rescue
-          render :status => 422, :json => {:message => 'post could not be deleted'}
-          return
-        end
-        render :json => {:message => 'Post deleted'}
+      # --- Moderation -------------------------------------------------------------
 
+      def delete_post
+        page_graph(params[:account_id], params[:fb_id]).delete_object(params[:post_id])
+        render json: { message: "Post deleted" }
       end
 
       def post_comment
-        access_token = current_user.accounts.find(params[:facebook_comment][:account_id]).facebook_page_credentials.where(fb_id: params[:facebook_comment][:fb_id]).first.access_token
-
-        post = FbGraph::Post.new(params[:facebook_comment][:post_id], :access_token => access_token)
-        begin
-        post.comment!(
-            :message => params[:facebook_comment][:body]
-        )
-        rescue
-          render :status => 422, :json => {:message => 'could not comment'}
-          return
-          end
-        render :json => {:message => 'Commented on post'}
-
+        c = params.require(:facebook_comment)
+        page_graph(c[:account_id], c[:fb_id]).put_comment(c[:post_id], c[:body])
+        render json: { message: "Commented on post" }
       end
 
       def reply_to_comment
-        access_token = current_user.accounts.find(params[:facebook_comment_reply][:account_id]).facebook_page_credentials.where(fb_id: params[:facebook_comment_reply][:fb_id]).first.access_token
-
-        comment = FbGraph::Comment.fetch(params[:facebook_comment_reply][:comment_id], :access_token => access_token, :fields => "can_comment")
-        if comment.commentable?
-          comment.reply!(
-              :message => params[:facebook_comment_reply][:body],
-              :access_token => access_token
-          )
+        c = params.require(:facebook_comment_reply)
+        graph = page_graph(c[:account_id], c[:fb_id])
+        if graph.get_object(c[:comment_id], fields: "can_comment")["can_comment"]
+          graph.put_comment(c[:comment_id], c[:body])
+          render json: { message: "replied to comment" }
+        else
+          render status: :unprocessable_entity, json: { message: "comment does not accept replies" }
         end
-        render :json => {:message => 'replied to comment'}
-
       end
 
       def delete_comment
-        access_token = current_user.accounts.find(params[:account_id]).facebook_page_credentials.where(fb_id: params[:fb_id]).first.access_token
-        begin
-        FbGraph::Comment.new(params[:comment_id], :access_token => access_token).destroy
-        rescue
-          render :status => 422, :json => {:message => 'could not delete comment'}
-          return
-        end
-        render :json => {:message => 'deleted comment'}
-
+        page_graph(params[:account_id], params[:fb_id]).delete_object(params[:comment_id])
+        render json: { message: "deleted comment" }
       end
 
-      # TODO: Move into worker with callback
+      # POST /facebook/pages/settings: read or toggle Page visitor-posting settings.
+      PAGE_SETTINGS = {
+        "users-can-post" => "USERS_CAN_POST", "users-can-post-photos" => "USERS_CAN_POST_PHOTOS",
+        "users-can-tag-photos" => "USERS_CAN_TAG_PHOTOS", "users-can-post-videos" => "USERS_CAN_POST_VIDEOS"
+      }.freeze
+      PAGE_SETTING_CHANGES = {
+        "allow-posting" => ["USERS_CAN_POST", true], "allow-posting-photos" => ["USERS_CAN_POST_PHOTOS", true],
+        "allow-tagging-photos" => ["USERS_CAN_TAG_PHOTOS", true], "allow-posting-videos" => ["USERS_CAN_POST_VIDEOS", true],
+        "deny-posting" => ["USERS_CAN_POST", false], "deny-posting-photos" => ["USERS_CAN_POST_PHOTOS", false],
+        "deny-tagging-photos" => ["USERS_CAN_TAG_PHOTOS", false], "deny-posting-videos" => ["USERS_CAN_POST_VIDEOS", false]
+      }.freeze
+
       def pages_settings
-        account_id = params[:account_id]
-        # user_access_token = params[:user_access_token]
-        @account = current_user.accounts.where(id: account_id).first
-        requested_page = params[:fb_id]
-        @credential = @account.facebook_page_credentials.where(fb_id: requested_page).first
-        if @credential.nil?
-          render :status => 422, :json => {:message => 'You need to request a valid access token by calling the page credentials endpoint'} and return
+        credential = account!(params[:account_id]).facebook_page_credentials.find_by(fb_id: params[:fb_id])
+        unless credential
+          return render(status: :unprocessable_entity,
+                        json: { message: "You need to request a valid access token by calling the page credentials endpoint" })
         end
 
+        graph = FacebookGraph.api(credential.access_token)
         query = params[:query]
-
-        page = FbGraph::Page.new(requested_page).fetch(
-            :access_token => @credential.access_token,
-            :fields => :access_token
-        )
-        case query
-          when 'enabled-settings'
-            render :json => page.settings.to_json
-          when 'users-can-post'
-            render :json => page.users_can_post?.to_json
-          when 'users-can-post-photos'
-            render :json => page.users_can_post_photos?.to_json
-          when 'users-can-tag-photos'
-            render :json => page.users_can_tag_photos?.to_json
-          when 'users-can-post-videos'
-            render :json => page.users_can_post_videos?.to_json
-          when 'allow-posting'
-            render :json => page.users_can_post!.to_json
-          when 'allow-posting-photos'
-            render :json => page.users_can_post_photos!.to_json
-          when 'allow-tagging-photos'
-            render :json => page.users_can_tag_photos!.to_json
-          when 'allow-posting-videos'
-            render :json => page.users_can_post_videos!.to_json
-          when 'deny-posting'
-            render :json => page.users_cannot_post!.to_json
-          when 'deny-posting-photos'
-            render :json => page.users_cannot_post_photos!.to_json
-          when 'deny-tagging-photos'
-            render :json => page.users_cannoy_tag_photos!.to_json
-          when 'deny-posting-videos'
-            render :json => page.users_cannot_post_videos!.to_json
-          else
-            render :json => {:message => 'unknown method, please refer to http://www.apphera.com/Home/Documentation'}
+        if query == "enabled-settings"
+          render json: graph.get_connections(credential.fb_id, "settings")
+        elsif (setting = PAGE_SETTINGS[query])
+          entry = graph.get_connections(credential.fb_id, "settings").find { |s| s["setting"] == setting }
+          render json: entry&.dig("value").to_json
+        elsif (change = PAGE_SETTING_CHANGES[query])
+          render json: graph.put_connections(credential.fb_id, "settings", option: { change[0] => change[1] }.to_json)
+        else
+          render status: :unprocessable_entity, json: { message: "unknown query", allowed: ["enabled-settings", *PAGE_SETTINGS.keys, *PAGE_SETTING_CHANGES.keys] }
         end
+      end
 
+      private
 
+      def account!(id)
+        current_user.accounts.find(id)
+      end
+
+      def page_graph(account_id, fb_id)
+        FacebookGraph.api(account!(account_id).facebook_page_credentials.find_by!(fb_id: fb_id).access_token)
       end
     end
   end

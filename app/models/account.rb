@@ -1,5 +1,5 @@
 class Account < ActiveRecord::Base
-  serialize :organization_list, Array
+  serialize :organization_list, type: Array, coder: YAML
   has_many :organizations, dependent: :nullify
   #has_many :users, dependent: :nullify
   belongs_to :account_type

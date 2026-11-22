@@ -1,5 +1,5 @@
 class CallbackWorker
-  include Sidekiq::Worker
+  include Sidekiq::Job
 
   def perform(api_partner_id, topic, priority='normal', message='')
     @api_partner = ApiPartner.find api_partner_id

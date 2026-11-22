@@ -1,6 +1,6 @@
 module Api
   module V1
-    class GoogleController < ApplicationController
+    class GoogleController < BaseController
       # TODO: backport part of apphera enterprise API
 
       def index

@@ -13,7 +13,7 @@
 //= require home/retina-1.1.0.min.js
 //= require home/waypoints.min.js
 //= require home/scripts.js
-//= require local-time
+//= require local-time.es2017-umd
 //= require jquery_nested_form
 //= require main/toastr.min.js
 //= require jquery.validate

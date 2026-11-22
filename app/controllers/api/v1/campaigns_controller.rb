@@ -1,6 +1,6 @@
 module Api
   module V1
-    class CampaignsController < ApplicationController
+    class CampaignsController < BaseController
       # Get all campaigns
       def index
         @campaigns = @current_user.accounts.where(id: params[:account_id]).first.campaigns
@@ -10,7 +10,7 @@ module Api
 
       def create
         @account = @current_user.accounts.where(id: params[:account_id]).first
-        @campaign = Campaign.create(params[:campaign])
+        @campaign = @account.campaigns.build(campaign_params)
         @campaign.account_id = @account.id
         render :json => @campaign.save
       end
@@ -18,7 +18,7 @@ module Api
       def edit
         @account = @current_user.accounts.where(id: params[:account_id]).first
         @campaign = @account.campaigns.find params[:campaign_id]
-        @campaign.update_attributes params[:campaign]
+        @campaign.assign_attributes(campaign_params)
         @campaign.account_id = @account.id
         render :json => @campaign.save
       end
@@ -55,8 +55,11 @@ module Api
         render :json => @campaign.delete
       end
 
-    end
+      private
 
+      def campaign_params
+        params.require(:campaign).permit(:name, :description, :start_date, :end_date)
+      end
+    end
   end
 end
-

@@ -1,6 +1,6 @@
 module Api
   module V1
-    class CompetitorsController < ApplicationController
+    class CompetitorsController < BaseController
       # Get all Items for the current user
 
 

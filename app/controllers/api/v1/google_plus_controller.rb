@@ -1,45 +1,14 @@
 module Api
   module V1
-    class GooglePlusController < ApplicationController
-
-      # TODO: backport part of apphera enterprise API
-
-      def people_search
-        p = params[:p]
-        GooglePlusWorker.perform_async(p)
-        render :json => p
+    # Google+ was shut down in April 2019 and its API has no successor, so these
+    # endpoints report 410 Gone. Previously collected GooglePlusPerson rows remain.
+    class GooglePlusController < BaseController
+      %i[people_search people_track people_untrack people_activities
+         activity_plusones activity_reshares activity_comments].each do |action|
+        define_method(action) do
+          render status: :gone, json: { message: "Google+ was shut down in 2019; its API is no longer available." }
+        end
       end
-
-      def people_track
-
-      end
-
-      def people_untrack
-
-      end
-
-      def people_activities
-
-      end
-
-      def activity_plusones
-
-      end
-
-      def activity_reshares
-
-      end
-
-      def activity_comments
-
-      end
-
     end
   end
 end
-# get 'google_plus/people/:id/track' => 'google_plus#people_track'
-# get 'google_plus/people/:id/activities' => 'google_plus#people_activities'
-# get 'google_plus/people/:id/untrack' => 'google_plus#people_untrack'
-# get 'google_plus/activity/:id/plusones' => 'google_plus#activity_plusones'
-# get 'google_plus/activity/:id/reshares' => 'google_plus#activity_reshares'
-# get 'google_plus/activity/:id/comments' => 'google_plus#activity_comments'

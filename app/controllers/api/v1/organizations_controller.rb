@@ -1,6 +1,6 @@
 module Api
   module V1
-    class OrganizationsController < ApplicationController
+    class OrganizationsController < BaseController
       # GET /organizations
       # GET /organizations.json
       def index
@@ -42,7 +42,7 @@ module Api
       # POST /organizations
       # POST /organizations.json
       def create
-        @organization = Organization.new(params[:organization])
+        @organization = Organization.new(organization_params)
         acc = current_user.accounts.where(id: params[:account_id]).first
         name = @organization.name
         existing = @organization.existing?(@organization)
@@ -73,7 +73,7 @@ module Api
       def update
         @organization = @current_user.accounts.where(id: params[:account_id]).first.organizations.where(id: params[:organization_id]).first
 
-        if @organization.update_attributes(params[:organization])
+        if @organization.update(organization_params)
           head :no_content
         else
           render json: @organization.errors, status: :unprocessable_entity
@@ -85,6 +85,14 @@ module Api
       def destroy
         render :status => 403, :json => {:message => "Forbidden action."}
 
+      end
+
+      private
+
+      def organization_params
+        params.require(:organization).permit(:name, :street, :street2, :city, :state, :postalcode, :country_code_id,
+                                             :category_id, :phone1, :phone2, :url, :email, :facebook, :twitter,
+                                             :latitude, :longitude)
       end
     end
   end

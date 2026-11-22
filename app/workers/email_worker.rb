@@ -1,6 +1,6 @@
 class EmailWorker
   require_relative "magic_class.rb"
-  include Sidekiq::Worker
+  include Sidekiq::Job
   # sidekiq_options :queue => :crawler, :retry => false
   #sidekiq_options queue: 'email'
   sidekiq_options :retry => false

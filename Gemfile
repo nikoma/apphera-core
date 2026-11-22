@@ -1,94 +1,91 @@
-source 'https://rubygems.org'
+source "https://rubygems.org"
 
-# Bundle edge Rails instead: gem 'rails', github: 'rails/rails'
-gem 'rails', '~> 5.2'
-# Use Puma as the app server
-#gem 'puma', '~> 3.0'
-# Use SCSS for stylesheets
-gem 'sass-rails'
-# Use Uglifier as compressor for JavaScript assets
-gem 'uglifier'
-# Use CoffeeScript for .coffee assets and views
-gem 'coffee-rails'
-gem 'bootstrap-sass'
+ruby ">= 3.2"
 
-gem 'font-awesome-rails'
-gem 'mongo'
-# Use jquery as the JavaScript library
-gem 'jquery-rails'
-# Turbolinks makes navigating your web application faster. Read more: https://github.com/turbolinks/turbolinks
-gem 'turbolinks'
+gem "rails", "~> 8.0.0"
+gem "pg", "~> 1.5"
+gem "json", "~> 2.10" # json 3.x drops options ActiveSupport 8.0 still passes
+gem "puma", ">= 6"
+gem "bootsnap", require: false
 
-gem 'active_skin'
-gem 'summernote-rails'
+# Assets (classic Sprockets pipeline)
+gem "sprockets-rails"
+gem "sassc-rails"
+gem "terser"
+gem "bootstrap-sass", "~> 3.4"
+gem "font-awesome-rails"
+gem "jquery-rails"
+gem "turbolinks"
+gem "summernote-rails"
+gem "jquery-validation-rails"
+gem "nested_form"
+gem "local_time"
+gem "chartkick"
+gem "groupdate"
 
-gem 'redis', '~> 3.2'
-gem 'sidekiq'
+# Admin
+gem "activeadmin", "~> 3.3"
+gem "active_skin"
+gem "inherited_resources"
 
-gem 'devise'
-gem 'devise_invitable'
+# Auth
+gem "devise", "~> 4.9"
+gem "devise_invitable", "~> 2.0"
+gem "devise-token_authenticatable"
+gem "omniauth", "~> 2.1"
+gem "omniauth-rails_csrf_protection"
+gem "omniauth-facebook"
+gem "omniauth-google-oauth2"
+gem "omniauth-twitter"
+gem "omniauth-entra-id"
 
-gem 'rest-client'
+# Background jobs
+gem "redis", "~> 5.0"
+gem "sidekiq", "~> 7.3"
+gem "connection_pool", "~> 2.5" # sidekiq 7.3 is not compatible with connection_pool 3
+gem "sidekiq-cron", "~> 2.0"
 
-gem 'omniauth'
-gem 'omniauth-facebook'
-gem 'omniauth-google-oauth2'
-gem 'omniauth-microsoft-live', github: '9peso/omniauth-microsoft-live'
-gem 'omniauth-twitter'
+# API / views
+gem "active_model_serializers", "~> 0.10"
+gem "rabl"
+gem "kaminari"
+gem "breadcrumbs_on_rails"
+gem "decent_exposure"
+
+# Data / crawling
+gem "httparty"
+gem "rest-client"
+gem "feedjira"
+gem "mechanize"
+gem "nokogiri"
+gem "pg_search"
+gem "paper_trail"
+gem "friendly_id", "~> 5.5"
+gem "geocoder"
+gem "carrierwave", "~> 3.0"
+gem "mini_magick"
+
+# Social / search integrations
+gem "koala", "~> 3.8"                    # Facebook + Instagram Graph API
+gem "x", "~> 0.19"                       # X (Twitter) API v2
+gem "google-apis-youtube_v3"             # YouTube Data API v3
+gem "classifier-reborn", "~> 2.3"        # Bayesian sentiment/behavior classifiers (Redis-backed)
+
+gem "exception_notification"
+
+gem "tzinfo-data", platforms: %i[windows jruby]
+
+group :development, :test do
+  gem "dotenv"
+  gem "debug", platforms: %i[mri windows]
+  gem "rspec-rails"
+  gem "factory_bot_rails"
+end
+
+group :test do
+  gem "webmock"
+end
 
 group :development do
-  gem 'capistrano', '~> 3.6'
-  gem 'capistrano-rails', '~> 1.2'
-  gem 'letter_opener'
-  gem 'pry-rails'
-
-  ## For Code Improvement
-  gem 'rails_best_practices'
-  gem 'rubocop', require: false
-  gem 'rubycritic', require: false
+  gem "letter_opener"
 end
-
-group :production do
-  gem 'rails_12factor'
-end
-
-gem 'activeadmin', github: 'activeadmin'
-gem 'inherited_resources', github: 'activeadmin/inherited_resources'
-
-# refer https://github.com/activeadmin/activeadmin/issues/3926
-gem 'execjs'
-
-# Windows does not include zoneinfo files, so bundle the tzinfo-data gem
-# gem 'tzinfo-data', platforms: [:mingw, :mswin, :x64_mingw, :jruby]
-gem 'breadcrumbs_on_rails'
-gem 'decent_exposure', '3.0.0'
-gem 'local_time'
-gem 'sidekiq-cron', '~> 0.4.0'
-
-## For API
-gem 'active_model_serializers'
-gem 'nested_form'
-gem 'jquery-validation-rails'
-
-## File Upload
-gem 'mini_magick'
-gem 'carrierwave'
-gem 'pg'
-gem 'httparty'
-gem 'pg_search'
-gem 'paper_trail'
-gem 'facebook-messenger'
-
-# Exception Notification - To get email while generating any error on server.
-gem 'exception_notification'
-gem 'friendly_id', '~> 5.1.0' # Note: You MUST use 5.0.0 or greater for Rails 4.0+
-gem 'carrierwave-video'
-gem 'rabl'
-gem 'clean_pagination'
-gem 'devise-token_authenticatable'
-gem 'geocoder'
-gem 'rufo'
-gem 'chartkick'
-gem 'groupdate'
-gem 'feedjira'
-gem 'mechanize'

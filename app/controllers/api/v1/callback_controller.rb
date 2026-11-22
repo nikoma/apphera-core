@@ -1,6 +1,6 @@
 module Api
   module V1
-    class CallbackController < ApplicationController
+    class CallbackController < BaseController
 
       # TODO: backport part of apphera enterprise API
       def test

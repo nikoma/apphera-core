@@ -1,6 +1,6 @@
 module Api
   module V1
-    class CategoriesController < ApplicationController
+    class CategoriesController < BaseController
       # Get all Items for the current user
       def index
         @categories = Category.all.sort_by &:name

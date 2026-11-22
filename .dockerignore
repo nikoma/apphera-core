@@ -1,0 +1,12 @@
+/.git
+/.bundle
+/vendor/bundle
+/log/*
+/tmp/*
+/public/assets
+/node_modules
+/coverage
+/spec
+.env
+.env.*
+/config/master.key

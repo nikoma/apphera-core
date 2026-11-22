@@ -1,6 +1,6 @@
 module Api
   module V1
-    class ItemsController < ApplicationController
+    class ItemsController < BaseController
       # Get all Items for the current user
       def index
         results = []
